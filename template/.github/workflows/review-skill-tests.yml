@@ -1,0 +1,55 @@
+name: Review Skill Tests
+
+# Runs the node:test suites for the review skills' scripts (check_findings.mjs today; the
+# knowledge-base scripts later). They read the norm topic files in
+# .claude/review-knowledge/norms/, so the filter includes the knowledge base; an edit
+# there can break them.
+
+on:
+  # No base-branch filter: a stacked PR targets the PR below it, not the default branch, and
+  # must still run CI (its required checks are evaluated against the stack base).
+  pull_request:
+    paths:
+      - ".claude/skills/team-pr-review/**"
+      - ".claude/skills/learn-from-reviews/**"
+      - ".claude/review-knowledge/**"
+      - ".github/workflows/review-skill-tests.yml"
+  push:
+    branches: [main, master]
+    paths:
+      - ".claude/skills/team-pr-review/**"
+      - ".claude/skills/learn-from-reviews/**"
+      - ".claude/review-knowledge/**"
+      - ".github/workflows/review-skill-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      # No npm cache: the scripts have no dependencies.
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24.4.1
+
+      # Single quotes so Node, not the shell, expands the glob. A bare directory fails on
+      # Node 24, and no path at all would also pick up unrelated test files.
+      # A glob that matches nothing, or a suite whose tests are all skipped, passes with
+      # "pass 0", so a TAP copy of the run is written to a file and the step fails unless
+      # it reports at least one passing test.
+      - run: |
+          tap="$RUNNER_TEMP/review-skill-tests.tap"
+          node --test \
+            --test-reporter=spec --test-reporter-destination=stdout \
+            --test-reporter=tap --test-reporter-destination="$tap" \
+            '.claude/skills/{team-pr-review,learn-from-reviews}/scripts/*.test.mjs'
+          if ! grep -Eq '^# pass [1-9][0-9]*$' "$tap"; then
+            echo "no tests passed: the glob matched no test files, or every test was skipped"
+            exit 1
+          fi

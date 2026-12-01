@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+#
+# Stub `gh` for the preflight tests. run-tests.sh puts this stubs/ dir first on PATH and the script under
+# test talks to fixtures instead of GitHub — so the suite is hermetic, offline, and doesn't
+# rot when a real PR changes state.
+#
+# Fixtures (environment):
+#   FAKE_STATE          PR state: OPEN | MERGED | CLOSED
+#   FAKE_DRAFT          true | false
+#   FAKE_BASE_REF       base branch name
+#   FAKE_WF_SHA         blob SHA the contents API reports for the workflow on the default
+#                       branch. Match the local hash for "no drift"; anything else drifts.
+#   FAKE_REVIEW_SHAS    newline/space separated commit_ids of prior claude[bot] reviews
+#                       (empty = never reviewed)
+#   FAKE_DIFF_<sha>     body the compare endpoint returns for that SHA. Equal bodies mean
+#                       an unchanged effective diff.
+#   FAKE_COMPARE_404    space separated SHAs whose compare should 404 (force-push case)
+set -euo pipefail
+
+cmd="${1:-}"; sub="${2:-}"
+
+if [ "$cmd" = "pr" ] && [ "$sub" = "view" ]; then
+  printf '{"state":"%s","isDraft":%s,"baseRefName":"%s"}\n' \
+    "${FAKE_STATE:-OPEN}" "${FAKE_DRAFT:-false}" "${FAKE_BASE_REF:-master}"
+  exit 0
+fi
+
+if [ "$cmd" = "api" ]; then
+  # `gh api <path> [flags]` — the path is the second word, not the third.
+  path="$sub"
+  case "$path" in
+    *"/contents/"*)
+      echo "${FAKE_WF_SHA:-}"
+      exit 0
+      ;;
+    *"/reviews"*)
+      for s in ${FAKE_REVIEW_SHAS:-}; do echo "$s"; done
+      exit 0
+      ;;
+    *"/compare/"*)
+      sha="${path##*...}"
+      for bad in ${FAKE_COMPARE_404:-}; do
+        if [ "$bad" = "$sha" ]; then
+          echo "gh: Not Found (HTTP 404)" >&2
+          exit 1
+        fi
+      done
+      # Indirect lookup: FAKE_DIFF_<sha>. Unset means "no files changed", which is a
+      # legitimate fixture (empty diff) rather than an error.
+      var="FAKE_DIFF_${sha}"
+      printf '%s\n' "${!var:-}"
+      exit 0
+      ;;
+  esac
+fi
+
+echo "fake-gh: unstubbed call: $*" >&2
+exit 127
