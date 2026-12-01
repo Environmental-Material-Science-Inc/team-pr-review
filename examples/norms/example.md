@@ -4,7 +4,7 @@ Sample topic file. It shows the entry format and gives the test suite a knowledg
 to read. Replace it with norms distilled from your own review threads.
 
 ### example-001 — Wrap multi-step database work in one transaction helper
-- status: active · confidence: established · applies: review+authoring · scope: lib/**
+- status: active · confidence: established · applies: review+authoring · scope: src/**
 - rule: Use the project's transaction helper for multi-step writes.
 - rationale: One helper unwraps ok/error results the same way everywhere.
 - evidence:

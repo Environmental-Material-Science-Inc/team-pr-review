@@ -1,21 +1,20 @@
 name: Review Preflight Tests
 
 # Runs the hermetic test suite for the review bot's gating logic. This is a separate
-# workflow from claude-review.yml on purpose: claude-code-action validates only the
-# workflow file that invoked it, so a PR touching the preflight script gets both a real
+# workflow from the review workflow on purpose: a review action that validates its
+# workflow file checks only the one that invoked it, so a PR touching the preflight script gets both a real
 # review and these tests, with no blind merge.
 
 on:
   pull_request:
     paths:
       - ".github/scripts/**"
-      - ".github/workflows/claude-review.yml"
-      - ".github/workflows/review-preflight-tests.yml"
+      - ".github/workflows/*review*.yml"
   push:
     branches: [main, master]
     paths:
       - ".github/scripts/**"
-      - ".github/workflows/claude-review.yml"
+      - ".github/workflows/*review*.yml"
 
 permissions:
   contents: read
@@ -36,6 +35,5 @@ jobs:
       - name: Workflow calls the tested script
         run: |
           set -euo pipefail
-          grep -q 'run: .github/scripts/claude-review-preflight.sh' \
-            .github/workflows/claude-review.yml
-          test -x .github/scripts/claude-review-preflight.sh
+          grep -lq 'run: .github/scripts/review-preflight.sh' .github/workflows/*.yml
+          test -x .github/scripts/review-preflight.sh

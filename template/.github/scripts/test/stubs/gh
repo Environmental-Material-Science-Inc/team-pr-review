@@ -10,7 +10,7 @@
 #   FAKE_BASE_REF       base branch name
 #   FAKE_WF_SHA         blob SHA the contents API reports for the workflow on the default
 #                       branch. Match the local hash for "no drift"; anything else drifts.
-#   FAKE_REVIEW_SHAS    newline/space separated commit_ids of prior claude[bot] reviews
+#   FAKE_REVIEW_SHAS    newline/space separated commit_ids of the bot's prior reviews
 #                       (empty = never reviewed)
 #   FAKE_DIFF_<sha>     body the compare endpoint returns for that SHA. Equal bodies mean
 #                       an unchanged effective diff.

@@ -1,0 +1,5 @@
+# Learning pipeline state. Maintained by the learn-from-reviews skill. Do not edit by hand
+# except to fix corruption.
+last_learned_merged_at: null   # ISO8601 of newest merged PR fully distilled
+processed_prs: []              # PR numbers already distilled into norms
+holdout_prs: []                # reserved for back-testing; never used for learning

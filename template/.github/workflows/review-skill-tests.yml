@@ -2,7 +2,7 @@ name: Review Skill Tests
 
 # Runs the node:test suites for the review skills' scripts (check_findings.mjs today; the
 # knowledge-base scripts later). They read the norm topic files in
-# .claude/review-knowledge/norms/, so the filter includes the knowledge base; an edit
+# .review/knowledge/norms/, so the filter includes the knowledge base; an edit
 # there can break them.
 
 on:
@@ -10,16 +10,16 @@ on:
   # must still run CI (its required checks are evaluated against the stack base).
   pull_request:
     paths:
-      - ".claude/skills/team-pr-review/**"
-      - ".claude/skills/learn-from-reviews/**"
-      - ".claude/review-knowledge/**"
+      - ".review/skills/team-pr-review/**"
+      - ".review/skills/learn-from-reviews/**"
+      - ".review/knowledge/**"
       - ".github/workflows/review-skill-tests.yml"
   push:
     branches: [main, master]
     paths:
-      - ".claude/skills/team-pr-review/**"
-      - ".claude/skills/learn-from-reviews/**"
-      - ".claude/review-knowledge/**"
+      - ".review/skills/team-pr-review/**"
+      - ".review/skills/learn-from-reviews/**"
+      - ".review/knowledge/**"
       - ".github/workflows/review-skill-tests.yml"
 
 permissions:
@@ -48,7 +48,7 @@ jobs:
           node --test \
             --test-reporter=spec --test-reporter-destination=stdout \
             --test-reporter=tap --test-reporter-destination="$tap" \
-            '.claude/skills/{team-pr-review,learn-from-reviews}/scripts/*.test.mjs'
+            '.review/skills/{team-pr-review,learn-from-reviews}/scripts/*.test.mjs'
           if ! grep -Eq '^# pass [1-9][0-9]*$' "$tap"; then
             echo "no tests passed: the glob matched no test files, or every test was skipped"
             exit 1

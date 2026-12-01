@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Table-driven tests for claude-review-preflight.sh. Hermetic — no network, no live PRs.
+# Table-driven tests for review-preflight.sh. Hermetic — no network, no live PRs.
 # Run from anywhere: .github/scripts/test/run-tests.sh
 #
 # Each case sets fixtures, runs preflight against a stub gh, and asserts the decision plus
@@ -9,8 +9,9 @@ set -uo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 repo=$(cd "$here/../../.." && pwd)
-preflight="$repo/.github/scripts/claude-review-preflight.sh"
-wf="$repo/.github/workflows/claude-review.yml"
+preflight="$repo/.github/scripts/review-preflight.sh"
+# Stands in for the review workflow; only its blob hash matters to the gate.
+wf="$here/fixtures/workflow.yml"
 
 cd "$repo"
 # stubs/ shadows the real gh, so the suite never touches the network.
@@ -35,6 +36,7 @@ check() {
     "FAKE_STATE=OPEN" "FAKE_DRAFT=false" "FAKE_BASE_REF=master"
     "FAKE_WF_SHA=$(git hash-object "$wf")"
     "FAKE_REVIEW_SHAS=" "FAKE_COMPARE_404="
+    "REVIEW_WORKFLOW_FILE=$wf"
   )
   env -i PATH="$PATH" HOME="$HOME" "${envs[@]}" "$@" bash "$preflight" >/dev/null 2>&1
   local rc=$?
@@ -82,22 +84,30 @@ check "draft PR is not reviewed"             false "is a draft" FAKE_DRAFT=true
 
 # --- comment trigger ----------------------------------------------------------------
 c=(EVENT_NAME=issue_comment)
-check "@claude review requests a review"     true  -  "${c[@]}" COMMENT_BODY="@claude review"
-check "@claude, please review this"          true  -  "${c[@]}" COMMENT_BODY="@claude, please review this"
-check "@claude re-review"                    true  -  "${c[@]}" COMMENT_BODY="@claude re-review"
-check "@claude reviewing"                    true  -  "${c[@]}" COMMENT_BODY="@claude please start reviewing"
-check "@claude preview is not a request"     false "doesn't ask for a review" "${c[@]}" COMMENT_BODY="@claude preview this"
-check "@claudette review is not a mention"   false "doesn't ask for a review" "${c[@]}" COMMENT_BODY="@claudette review"
-check "@claude with no ask"                  false "doesn't ask for a review" "${c[@]}" COMMENT_BODY="@claude what does this do?"
-check "request overrides draft"              true  -  "${c[@]}" COMMENT_BODY="@claude review" FAKE_DRAFT=true
-check "request cannot revive a merged PR"    false "is MERGED" "${c[@]}" COMMENT_BODY="@claude review" FAKE_STATE=MERGED
+check "@review-bot review requests a review"     true  -  "${c[@]}" COMMENT_BODY="@review-bot review"
+check "@review-bot, please review this"          true  -  "${c[@]}" COMMENT_BODY="@review-bot, please review this"
+check "@review-bot re-review"                    true  -  "${c[@]}" COMMENT_BODY="@review-bot re-review"
+check "@review-bot reviewing"                    true  -  "${c[@]}" COMMENT_BODY="@review-bot please start reviewing"
+check "@review-bot preview is not a request"     false "doesn't ask for a review" "${c[@]}" COMMENT_BODY="@review-bot preview this"
+check "@review-botany review is not a mention"   false "doesn't ask for a review" "${c[@]}" COMMENT_BODY="@review-botany review"
+check "@review-bot with no ask"                  false "doesn't ask for a review" "${c[@]}" COMMENT_BODY="@review-bot what does this do?"
+check "request overrides draft"              true  -  "${c[@]}" COMMENT_BODY="@review-bot review" FAKE_DRAFT=true
+check "request cannot revive a merged PR"    false "is MERGED" "${c[@]}" COMMENT_BODY="@review-bot review" FAKE_STATE=MERGED
 
 # --- workflow-file gate ---------------------------------------------------------------
 check "workflow drift skips"                 false "will refuse to run" FAKE_WF_SHA=deadbeef
 # Regression: a mention must not tunnel past the gate. It did, and the action would then
 # refuse internally and fail the assertion step with a misleading error.
 check "request cannot bypass the gate"       false "will refuse to run" \
-  "${c[@]}" COMMENT_BODY="@claude review" FAKE_WF_SHA=deadbeef
+  "${c[@]}" COMMENT_BODY="@review-bot review" FAKE_WF_SHA=deadbeef
+
+# No workflow file configured: the action in use has no such rule, so nothing to gate on.
+check "no workflow file means no gate"       true  -  FAKE_WF_SHA=deadbeef REVIEW_WORKFLOW_FILE=
+
+# --- configured mention ---------------------------------------------------------------
+check "custom mention requests a review"     true  -  "${c[@]}" REVIEW_MENTION=@acme-bot COMMENT_BODY="@acme-bot review"
+check "default mention ignored when custom"  false "doesn't ask for a review" \
+  "${c[@]}" REVIEW_MENTION=@acme-bot COMMENT_BODY="@review-bot review"
 
 # --- redundancy ------------------------------------------------------------------------
 head=$(git rev-parse HEAD)
@@ -126,7 +136,7 @@ check "re-review after a code push"          true  -  \
 want_output "  ...names the newest reviewed commit" "last_reviewed_sha=abc1234"
 # A requested re-review skips the redundancy check but still needs the delta's start.
 check "requested re-review"                  true  -  \
-  "${c[@]}" COMMENT_BODY="@claude review" FAKE_REVIEW_SHAS=abc1234
+  "${c[@]}" COMMENT_BODY="@review-bot review" FAKE_REVIEW_SHAS=abc1234
 want_output "  ...names the reviewed commit" "last_reviewed_sha=abc1234"
 
 echo
